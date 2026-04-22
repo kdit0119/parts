@@ -1,0 +1,379 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>KDiT Parts Order Form</title>
+    <style>
+        body { font-family: "Microsoft JhengHei", sans-serif; padding: 20px; background-color: #f4f7f6; }
+        .container { max-width: 1150px; margin: auto; background: white; padding: 30px; border-radius: 12px; box-shadow: 0 5px 25px rgba(0,0,0,0.1); }
+        h2 { text-align: center; color: #1a1a1a; margin-bottom: 5px; }
+        h3 { text-align: center; color: #666; font-weight: normal; margin-top: 0; margin-bottom: 30px; border-bottom: 4px solid #ffbb00; padding-bottom: 15px; }
+        table { width: 100%; border-collapse: collapse; margin-bottom: 20px; }
+        th { background-color: #2c3e50; color: white; padding: 12px; font-size: 14px; text-align: center; position: sticky; top: 0; z-index: 10; }
+        td { border-bottom: 1px solid #eee; padding: 10px; vertical-align: middle; }
+        .master-row { background-color: #eee; font-weight: bold; border-top: 2px solid #ccc; }
+        .master-id { text-align: center; font-size: 1.1em; color: #2c3e50; }
+        .sub-row { background-color: #ffffff; }
+        .sku-cell { text-align: center; font-family: 'Courier New', Courier, monospace; font-weight: bold; color: #e67e22; }
+        .product-name { color: #34495e; line-height: 1.4; }
+        .product-en { display: block; font-size: 0.85em; color: #95a5a6; font-weight: normal; }
+        select { padding: 6px; width: 100%; border-radius: 4px; border: 1px solid #ccc; font-size: 13px; cursor: pointer; }
+        input[type="number"] { padding: 6px; width: 70px; text-align: center; border: 1px solid #ccc; border-radius: 4px; }
+        
+        /* 庫存顯示與管理 */
+        .stock-display { text-align: center; color: #34495e; font-weight: bold; font-size: 0.9em; }
+        .stock-edit-input { width: 60px !important; border: 1px dashed #e67e22 !important; background: #fff9f0; }
+        
+        .price-display { color: #27ae60; font-weight: bold; text-align: center; font-size: 0.9em; }
+        .subtotal { font-weight: bold; color: #2c3e50; text-align: center; min-width: 100px; }
+        .over-stock-input { background-color: #ffd1d1 !important; color: #ff0000; }
+        .over-stock-text { color: #e74c3c; font-size: 0.8em; line-height: 1; font-weight: bold; }
+        
+        .footer { position: sticky; bottom: 0; background: white; margin-top: 30px; display: flex; justify-content: space-between; align-items: center; border-top: 3px solid #ffbb00; padding: 20px; box-shadow: 0 -5px 15px rgba(0,0,0,0.05); }
+        .currency-switcher { display: flex; gap: 10px; }
+        .btn-curr { padding: 8px 20px; border: 2px solid #2c3e50; background: white; color: #2c3e50; border-radius: 4px; cursor: pointer; font-weight: bold; transition: 0.2s; }
+        .btn-curr.active { background: #2c3e50; color: white; }
+        .total-info { text-align: right; }
+        .total-amount { font-size: 2.5em; color: #e67e22; font-weight: bold; }
+        .btn-submit { background-color: #ffbb00; color: #1a1a1a; padding: 15px 40px; border: none; border-radius: 6px; cursor: pointer; font-size: 1.1em; font-weight: bold; transition: 0.3s; margin-top: 10px; }
+        .btn-submit:hover { background-color: #e6a800; transform: translateY(-2px); }
+
+        /* 管理模式工具 */
+        .admin-controls { margin-top: 10px; display: none; }
+        .admin-link { font-size: 12px; color: #ccc; cursor: pointer; text-decoration: none; display: block; text-align: center; margin-top: 20px; }
+        .admin-link:hover { color: #999; }
+        .btn-copy-data { background-color: #34495e; color: white; padding: 8px 15px; border: none; border-radius: 4px; cursor: pointer; font-size: 0.9em; }
+    </style>
+</head>
+<body>
+
+<div class="container">
+    <h2>KDiT 零件訂購表單</h2>
+    <h3>KDIT PARTS ORDER FORM</h3>
+    
+    <table id="order-table">
+        <thead>
+            <tr>
+                <th width="12%">SKU 編號</th>
+                <th width="30%">產品名稱 Product Name</th>
+                <th width="20%">規格顏色 Specifications</th>
+                <th width="10%" id="th-price">單價(USD)</th>
+                <th width="10%">庫存 Stock</th>
+                <th width="10%">數量 Qty</th>
+                <th width="10%">小計</th>
+            </tr>
+        </thead>
+        <tbody id="order-body"></tbody>
+    </table>
+
+    <div class="footer">
+        <div class="currency-switcher">
+            <button class="btn-curr active" onclick="switchCurrency('USD')">USD</button>
+            <button class="btn-curr" onclick="switchCurrency('CNY')">CNY</button>
+            <button class="btn-curr" onclick="switchCurrency('NTD')">NTD</button>
+        </div>
+        <div class="total-info">
+            <span class="total-title">預估訂單總額: </span>
+            <span class="total-amount"><span id="currSymbol">$</span> <span id="grandTotal">0.00</span></span>
+            <br>
+            <button class="btn-submit" onclick="submitOrder()">確認送出並更新庫存 Confirm & Update Stock</button>
+            
+            <div id="adminArea" class="admin-controls">
+                <button class="btn-copy-data" onclick="exportData()">💾 複製最新數據代碼 (永久保存用)</button>
+            </div>
+        </div>
+    </div>
+
+    <a class="admin-link" onclick="toggleAdminMode()">[ 進入/退出管理模式 ]</a>
+</div>
+
+<script>
+// 匯率設定
+const EXCHANGE_RATES = {
+    USD: { rate: 1, symbol: "$", label: "單價(USD)" },
+    CNY: { rate: 7.2, symbol: "¥", label: "單價(CNY)" },
+    NTD: { rate: 32, symbol: "NT$", label: "單價(NTD)" }
+};
+
+let currentCurrency = 'USD';
+let isAdminMode = false;
+
+// 原始數據
+const PRODUCTS_DATA = [
+    { id: 1, zh: "KDiT凱迪特彩色碳纖維紋理搖桿球", en: "CARBON MESH BALLTOP", price: 6.25, prefix: "CM35", colors: [
+        { code: "BK", name: "BLACK 黑", stock: 104 }, { code: "WH", name: "WHITE 白", stock: 299 }, { code: "GY", name: "GRAY 灰", stock: 128 },
+        { code: "RD", name: "RED 紅", stock: 234 }, { code: "BU", name: "BLUE 藍", stock: 213 }, { code: "YL", name: "YELLOW 黃", stock: 0 },
+        { code: "GN", name: "GREEN 綠", stock: 146 }, { code: "OR", name: "ORANGE 橘", stock: 75 }, { code: "PU", name: "PURPLE 紫", stock: 254 }, { code: "PK", name: "PINK 粉紅", stock: 89 }
+    ]},
+    { id: 2, zh: "KDiT凱迪特彩色透明碳纖維紋理搖桿球", en: "CARBON MESH TRANSPARENT BALLTOP", price: 6.25, prefix: "CMT35", colors: [
+        { code: "SM", name: "Smoke 煙燻", stock: 0 }, { code: "CL", name: "Clear 透明", stock: 0 }, { code: "RD", name: "Red 紅", stock: 0 },
+        { code: "BU", name: "Blue 藍", stock: 0 }, { code: "YL", name: "Yellow 黃", stock: 119 }, { code: "GN", name: "Green 綠", stock: 36 },
+        { code: "OR", name: "Orange 橘", stock: 0 }, { code: "PU", name: "Purple 紫", stock: 0 }, { code: "PK", name: "Pink 粉紅", stock: 0 }
+    ]},
+    { id: 3, zh: "KDiT凱迪特彩色透明搖桿球", en: "KDiT TRANSPARENT BALLTOP", price: 2.20, prefix: "TR35", colors: [
+        { code: "SM", name: "Smoke 煙燻", stock: 0 }, { code: "CL", name: "Clear 透明", stock: 112 }, { code: "RD", name: "Red 紅", stock: 53 },
+        { code: "BU", name: "Blue 藍", stock: 0 }, { code: "YL", name: "Yellow 黃", stock: 20 }, { code: "GN", name: "Green 綠", stock: 0 },
+        { code: "OR", name: "Orange 橘", stock: 0 }, { code: "PU", name: "Purple 紫", stock: 15 }, { code: "PK", name: "Pink 粉紅", stock: 0 }
+    ]},
+    { id: 4, zh: "KDiT凱迪特彩色透明水滴型搖桿頭", en: "KDiT TRANSPARENT BATTOP", price: 4.40, prefix: "TR30", colors: [
+        { code: "SM", name: "Smoke 煙燻", stock: 224 }, { code: "CL", name: "Clear 透明", stock: 1263 }, { code: "RD", name: "Red 紅", stock: 304 },
+        { code: "BU", name: "Blue 藍", stock: 333 }, { code: "YL", name: "Yellow 黃", stock: 144 }, { code: "GN", name: "Green 綠", stock: 231 },
+        { code: "OR", name: "Orange 橘", stock: 253 }, { code: "PU", name: "Purple 紫", stock: 452 }, { code: "PK", name: "Pink 粉紅", stock: 348 }
+    ]},
+    { id: 5, zh: "KDiT凱迪特彩色雙色透明搖桿球", en: "KDiT Bicolor BALL", price: 4.70, prefix: "BI35", colors: [
+        { code: "RB", name: "R/B 紅藍", stock: 44 }, { code: "WB", name: "W/B 紫藍", stock: 0 }, { code: "GY", name: "GY 綠黃", stock: 0 }
+    ]},
+    { id: 6, zh: "KDiT凱迪特彩色雙色透明水滴型搖桿頭", en: "KDiT Bicolor BAT", price: 6.00, prefix: "BI30", colors: [
+        { code: "RB", name: "R/B 紅藍", stock: 213 }, { code: "WB", name: "W/B 紫藍", stock: 110 }, { code: "GY", name: "GY 綠黃", stock: 312 }
+    ]},
+    { id: 7, zh: "KDiT凱迪特彩色QQ手感球", en: "Silky Touch Rubber Coated Balltop", price: 5.00, prefix: "ST35", colors: [
+        { code: "BK", name: "Black 黑", stock: 42 }, { code: "GY", name: "Gray 灰", stock: 0 }, { code: "RD", name: "Red 紅", stock: 70 },
+        { code: "BU", name: "Blue 藍", stock: 30 }, { code: "YL", name: "Yellow 黃", stock: 0 }, { code: "GN", name: "Green 綠", stock: 0 }
+    ]},
+    { id: 8, zh: "KDiT凱迪特彩色QQ手感球", en: "Silky Touch Rubber Coated Battop", price: 5.50, prefix: "ST30", colors: [
+        { code: "BK", name: "Black 黑", stock: 123 }, { code: "GY", name: "Gray 灰", stock: 31 }, { code: "RD", name: "Red 紅", stock: 145 },
+        { code: "BU", name: "Blue 藍", stock: 45 }, { code: "YL", name: "Yellow 黃", stock: 45 }, { code: "GN", name: "Green 綠", stock: 42 }
+    ]},
+    { id: 9, zh: "KDiT凱迪特彩色鋁陽極水滴型搖桿頭", en: "KDiT Aluminum Battop", price: 7.00, prefix: "AL30", colors: [
+        { code: "BK", name: "Black 黑", stock: 0 }, { code: "SL", name: "Silver 銀", stock: 20 }, { code: "RD", name: "Red 紅", stock: 10 },
+        { code: "BU", name: "Blue 藍", stock: 31 }, { code: "DB", name: "Dark Blue 深藍", stock: 0 }, { code: "GD", name: "Gold 金", stock: 0 },
+        { code: "GN", name: "Green 綠", stock: 2 }, { code: "PK", name: "Pink 粉紅", stock: 0 }, { code: "PU", name: "Purple 紫", stock: 0 }
+    ]},
+    { id: 10, zh: "KDiT凱迪特彩色鋁陽極搖桿圓球", en: "KDiT Aluminum Balltop", price: 6.25, prefix: "AL35", colors: [
+        { code: "BK", name: "Black 黑", stock: 48 }, { code: "SL", name: "Silver 銀", stock: 6 }, { code: "RD", name: "Red 紅", stock: 5 },
+        { code: "BU", name: "Blue 藍", stock: 0 }, { code: "DB", name: "Dark Blue 深藍", stock: 2 }, { code: "GD", name: "Gold 金", stock: 0 },
+        { code: "GN", name: "Green 綠", stock: 0 }, { code: "PK", name: "Pink 粉紅", stock: 0 }, { code: "PU", name: "Purple 紫", stock: 0 }
+    ]},
+    { id: 11, zh: "KDiT凱迪特彩色鋁陽極水防塵片組", en: "JLF-ALU SERIES SHAFT/DUSTWASHER SET", price: 3.90, prefix: "AUJ", colors: [
+        { code: "BK", name: "Black 黑", stock: 240 }, { code: "SL", name: "Silver 銀", stock: 118 }, { code: "RD", name: "Red 紅", stock: 51 },
+        { code: "BU", name: "Blue 藍", stock: 11 }, { code: "DB", name: "Dark Blue 深藍", stock: 20 }, { code: "GD", name: "Gold 金", stock: 40 },
+        { code: "GN", name: "Green 綠", stock: 0 }, { code: "PK", name: "Pink 粉紅", stock: 22 }, { code: "PU", name: "Purple 紫", stock: 24 },
+        { code: "OG", name: "Orange Gold 橘金", stock: 31 }
+    ]},
+    { id: 12, zh: "KDiT凱迪特OBSF-30/24 專用靜音墊片", en: "For OBSF-30/24 silent pads", price: 0.11, prefix: "SP", colors: [
+        { code: "30BK", name: "30MM 黑", stock: 2000 },
+        { code: "24BK", name: "24MM 黑", stock: 2000 }
+    ]},
+    { id: 13, zh: "JLX/JLF lightweight shaft", en: "JLF/JLX專用極輕軸", price: 3.50, prefix: "LS01", colors: [
+        { code: "SL", name: "Silver 銀", stock: 80 }, { code: "RG", name: "Rose Gold 玫瑰金", stock: 50 }, { code: "BZ", name: "Bronze 咖啡金", stock: 40 }
+    ]},
+    { id: 14, zh: "Mechanical Switch Buttons", en: "KDiTRAPTAP鍵盤軸按鈕", price: 2.10, prefix: "RT01", colors: [
+        { code: "CMS", name: "Cherry MX Silver 銀軸", stock: 5000 }, { code: "CMR", name: "Cherry MX Red 紅軸", stock: 5000 }
+    ]}
+];
+
+const tbody = document.getElementById('order-body');
+
+function initForm() {
+    tbody.innerHTML = '';
+    PRODUCTS_DATA.forEach(prod => {
+        const masterRow = document.createElement('tr');
+        masterRow.className = 'master-row';
+        masterRow.innerHTML = `
+            <td class="master-id">${prod.id}</td>
+            <td class="product-name">${prod.zh}<span class="product-en">${prod.en}</span></td>
+            <td colspan="5" style="text-align: right; color: #888; font-style: italic; font-size: 0.8em;">Select below ↓</td>
+        `;
+        tbody.appendChild(masterRow);
+        addNewSubRow(prod.id);
+    });
+    updateGrandTotal();
+}
+
+function addNewSubRow(productId) {
+    const prod = PRODUCTS_DATA.find(p => p.id === productId);
+    if (!prod) return;
+    const row = document.createElement('tr');
+    row.className = `sub-row sub-row-for-${productId}`;
+    row.dataset.productId = productId;
+    row.dataset.added = "false";
+
+    let colorOptions = `<option value="" data-sku="---" data-stock="0">-- Select --</option>`;
+    prod.colors.forEach(c => {
+        const fullSku = `${prod.prefix}-${c.code}`;
+        colorOptions += `<option value="${c.code}" data-sku="${fullSku}" data-stock="${c.stock}">${c.name}</option>`;
+    });
+
+    const rate = EXCHANGE_RATES[currentCurrency].rate;
+    const symbol = EXCHANGE_RATES[currentCurrency].symbol;
+
+    row.innerHTML = `
+        <td class="sku-cell">---</td>
+        <td class="product-name">└ Add Item</td>
+        <td><select onchange="handleInputChange(this)">${colorOptions}</select></td>
+        <td class="price-display" data-base-price="${prod.price}">${symbol}${(prod.price * rate).toFixed(2)}</td>
+        <td class="stock-display" onclick="makeStockEditable(this)">-</td>
+        <td><input type="number" value="0" min="0" oninput="handleInputChange(this)"></td>
+        <td class="subtotal">${symbol}0.00</td>
+    `;
+    
+    const existingRows = document.querySelectorAll(`.sub-row-for-${productId}`);
+    if (existingRows.length > 0) {
+        existingRows[existingRows.length - 1].after(row);
+    } else {
+        const masterRows = document.querySelectorAll('.master-row');
+        const masterIdx = PRODUCTS_DATA.findIndex(p => p.id === productId);
+        masterRows[masterIdx].after(row);
+    }
+}
+
+function handleInputChange(el) {
+    const row = el.closest('.sub-row');
+    const productId = parseInt(row.dataset.productId);
+    const prod = PRODUCTS_DATA.find(p => p.id === productId);
+    
+    const select = row.querySelector('select');
+    const input = row.querySelector('input');
+    const skuCell = row.querySelector('.sku-cell');
+    const stockCell = row.querySelector('.stock-display');
+    const subtotalCell = row.querySelector('.subtotal');
+    
+    const selectedOption = select.options[select.selectedIndex];
+    const selectedSku = selectedOption.getAttribute('data-sku');
+    const stockMax = parseInt(selectedOption.getAttribute('data-stock')) || 0;
+    const qty = parseInt(input.value) || 0;
+    
+    skuCell.innerText = selectedSku;
+    stockCell.innerText = select.value !== "" ? stockMax : "-";
+    
+    if (qty > stockMax && select.value !== "" && !isAdminMode) {
+        input.classList.add('over-stock-input');
+        subtotalCell.innerHTML = `<span class="over-stock-text">Over Stock</span>`;
+    } else {
+        input.classList.remove('over-stock-input');
+        const rate = EXCHANGE_RATES[currentCurrency].rate;
+        const subtotal = (prod.price * rate) * qty;
+        subtotalCell.innerText = EXCHANGE_RATES[currentCurrency].symbol + subtotal.toFixed(2);
+    }
+    
+    if (select.value !== "" && qty > 0 && qty <= stockMax && row.dataset.added === "false") {
+        row.dataset.added = "true";
+        addNewSubRow(productId);
+    }
+    updateGrandTotal();
+}
+
+function toggleAdminMode() {
+    isAdminMode = !isAdminMode;
+    document.getElementById('adminArea').style.display = isAdminMode ? 'block' : 'none';
+    alert(isAdminMode ? "管理模式已開啟：您可以直接點擊庫存數字進行進貨修改。" : "管理模式已關閉。");
+    initForm(); // 重刷以套用樣式
+}
+
+function makeStockEditable(el) {
+    if (!isAdminMode) return;
+    const row = el.closest('.sub-row');
+    const select = row.querySelector('select');
+    if (select.value === "") return;
+
+    const currentStock = el.innerText;
+    el.innerHTML = `<input type="number" class="stock-edit-input" value="${currentStock}" onblur="saveStockEdit(this)">`;
+    el.querySelector('input').focus();
+}
+
+function saveStockEdit(inputEl) {
+    const newStock = parseInt(inputEl.value) || 0;
+    const td = inputEl.parentElement;
+    const row = td.closest('.sub-row');
+    const productId = parseInt(row.dataset.productId);
+    const colorCode = row.querySelector('select').value;
+
+    // 更新原始數據
+    const prod = PRODUCTS_DATA.find(p => p.id === productId);
+    const colorObj = prod.colors.find(c => c.code === colorCode);
+    colorObj.stock = newStock;
+
+    // 更新該行 Select 的 data-stock 屬性
+    const options = row.querySelector('select').options;
+    for (let opt of options) {
+        if (opt.value === colorCode) {
+            opt.setAttribute('data-stock', newStock);
+            break;
+        }
+    }
+
+    td.innerText = newStock;
+}
+
+function exportData() {
+    const dataString = "const PRODUCTS_DATA = " + JSON.stringify(PRODUCTS_DATA, null, 4) + ";";
+    navigator.clipboard.writeText(dataString).then(() => {
+        alert("更新後的數據已複製！\n請打開你的 .html 檔案，找到 PRODUCTS_DATA 區塊並整段覆蓋貼上，然後儲存檔案即可永久更新庫存。");
+    });
+}
+
+function switchCurrency(type) {
+    currentCurrency = type;
+    document.querySelectorAll('.btn-curr').forEach(btn => {
+        btn.classList.remove('active');
+        if(btn.innerText === type) btn.classList.add('active');
+    });
+    document.getElementById('th-price').innerText = EXCHANGE_RATES[type].label;
+    document.getElementById('currSymbol').innerText = EXCHANGE_RATES[type].symbol;
+    document.querySelectorAll('.sub-row').forEach(row => {
+        const priceCell = row.querySelector('.price-display');
+        const subtotalCell = row.querySelector('.subtotal');
+        const qty = parseInt(row.querySelector('input').value) || 0;
+        const basePrice = parseFloat(priceCell.dataset.basePrice);
+        const rate = EXCHANGE_RATES[type].rate;
+        const symbol = EXCHANGE_RATES[type].symbol;
+        priceCell.innerText = symbol + (basePrice * rate).toFixed(2);
+        if (!row.querySelector('.over-stock-text')) {
+            subtotalCell.innerText = symbol + (basePrice * rate * qty).toFixed(2);
+        }
+    });
+    updateGrandTotal();
+}
+
+function updateGrandTotal() {
+    let total = 0;
+    const symbol = EXCHANGE_RATES[currentCurrency].symbol;
+    document.querySelectorAll('.subtotal').forEach(item => {
+        const text = item.innerText.replace(symbol, '');
+        const val = parseFloat(text);
+        if (!isNaN(val)) total += val;
+    });
+    document.getElementById('grandTotal').innerText = total.toFixed(2);
+}
+
+function submitOrder() {
+    const total = document.getElementById('grandTotal').innerText;
+    const symbol = EXCHANGE_RATES[currentCurrency].symbol;
+    let hasError = false;
+    document.querySelectorAll('.over-stock-input').forEach(() => hasError = true);
+    
+    if (hasError) {
+        alert("有項目超過庫存，請修正後再送出。");
+        return;
+    }
+    if (parseFloat(total) === 0) {
+        alert("尚未選購任何項目。");
+        return;
+    }
+    
+    let details = "訂購確認清單 (庫存已扣除):\n\n";
+    document.querySelectorAll('.sub-row').forEach(row => {
+        const productId = parseInt(row.dataset.productId);
+        const select = row.querySelector('select');
+        const colorCode = select.value;
+        const qty = parseInt(row.querySelector('input').value) || 0;
+        const sku = row.querySelector('.sku-cell').innerText;
+
+        if(qty > 0 && colorCode !== "") {
+            const product = PRODUCTS_DATA.find(p => p.id === productId);
+            const colorObj = product.colors.find(c => c.code === colorCode);
+            colorObj.stock -= qty;
+            details += `SKU: ${sku} | 數量: ${qty}\n`;
+        }
+    });
+
+    alert(details + "\n總計金額: " + symbol + " " + total);
+    initForm();
+}
+
+window.onload = initForm;
+</script>
+
+</body>
+</html>
